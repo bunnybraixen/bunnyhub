@@ -1,0 +1,11 @@
+:root { color-scheme: light dark; --bg:#eeeaf6; --ink:#21183a; --accent:#6b35c9; --line:#cfc6e4; }
+@media (prefers-color-scheme: dark) { :root { --bg:#1b1430; --ink:#ece6fa; --accent:#f2b84b; --line:#3a2e5c; } }
+body { background:var(--bg); color:var(--ink); font-family:"Trebuchet MS",system-ui,sans-serif; margin:0; }
+main { max-width:44rem; margin:auto; padding:2rem 1.25rem; }
+h1 { font-size:3rem; margin:0; }
+ul { list-style:none; padding:0; }
+li { display:flex; justify-content:space-between; gap:1rem; padding:.9rem 0; border-bottom:1px solid var(--line); }
+a { color:inherit; font-weight:bold; }
+blockquote { margin:.4rem 0 0; white-space:pre-line; }
+.meta { display:flex; flex-direction:column; align-items:flex-end; white-space:nowrap; }
+strong { color:var(--accent); }
