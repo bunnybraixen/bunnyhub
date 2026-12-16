@@ -8,7 +8,10 @@
     "build": "next build",
     "start": "next start",
     "import": "node --env-file=.env scripts/import.js",
-    "rss": "node --env-file=.env scripts/rss.js"
+    "rss": "node --env-file=.env scripts/rss.js",
+    "migrate": "node --env-file=.env scripts/migrate.js",
+    "backloggd": "node --env-file=.env scripts/backloggd.js",
+    "posters": "node --env-file=.env scripts/posters.js"
   },
   "dependencies": {
     "adm-zip": "^0.5.16",

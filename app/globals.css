@@ -9,3 +9,11 @@ a { color:inherit; font-weight:bold; }
 blockquote { margin:.4rem 0 0; white-space:pre-line; }
 .meta { display:flex; flex-direction:column; align-items:flex-end; white-space:nowrap; }
 strong { color:var(--accent); }
+li { justify-content:flex-start; }
+li img, .noposter { width:6rem; aspect-ratio:2/3; object-fit:cover; flex:none; align-self:flex-start; background:var(--line); border-radius:4px; }
+li > div { min-width:0; overflow-wrap:anywhere; }
+.meta { display:block; margin:.25rem 0; }
+summary { cursor:pointer; }
+nav { display:flex; gap:.5rem; flex-wrap:wrap; margin-top:1rem; }
+nav a { padding:.35rem .8rem; border:1px solid var(--line); border-radius:99px; text-decoration:none; }
+nav a[aria-current] { background:var(--accent); border-color:var(--accent); color:var(--bg); }

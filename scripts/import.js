@@ -14,7 +14,8 @@ for (const file of ['ratings.csv', 'diary.csv', 'reviews.csv']) {
   const item = zip.getEntry(file);
   if (!item) { console.warn(`No encontré ${file}`); continue; }
   const rows = parse(item.getData(), { columns: true, bom: true, skip_empty_lines: true });
-  for (const r of rows) {
+  for (const [n, r] of rows.entries()) {
+    if (n % 25 === 0) console.log(file, n, "/", rows.length);
     await save({
       title: r.Name,
       year: Number(r.Year) || 0,
