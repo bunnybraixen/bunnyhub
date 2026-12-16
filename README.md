@@ -14,3 +14,4 @@ Node.js 20.9 o superior, Git y Docker Desktop.
 6. `npm run dev` y abre http://localhost:3000
 
 Para borrar la base y empezar de cero: `docker compose down -v`
+# bunnyhub
