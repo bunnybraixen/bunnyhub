@@ -17,3 +17,4 @@ summary { cursor:pointer; }
 nav { display:flex; gap:.5rem; flex-wrap:wrap; margin-top:1rem; }
 nav a { padding:.35rem .8rem; border:1px solid var(--line); border-radius:99px; text-decoration:none; }
 nav a[aria-current] { background:var(--accent); border-color:var(--accent); color:var(--bg); }
+li img.album { aspect-ratio:1; }
