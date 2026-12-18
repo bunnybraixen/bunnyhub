@@ -1,11 +1,11 @@
 # BunnyHub
 
-Hub personal de entretenimiento: una sola página con lo que he visto, jugado y escuchado, con mi reseña, mi nota y el póster o la carátula.
+Hub personal de entretenimiento: una sola página con lo que has visto, jugado y escuchado, con tu reseña, tu nota y el póster o la carátula.
 
 | | Fuente | Qué trae |
 |---|---|---|
 | 🎬 Películas | Letterboxd (ZIP + RSS) | Solo las que tienen reseña |
-| 🎮 Juegos | Backloggd (JSON) | Solo los que tienen reseña |
+| 🎮 Juegos | Backloggd (JSON + RSS) | Solo los que tienen reseña |
 | 🎵 Discos | Album of the Year (HTML guardados) | Reseñas y notas, unidas por disco |
 
 Pósters: TMDB (películas) e IGDB (juegos). Carátulas de discos: MusicBrainz y Cover Art Archive.
@@ -45,6 +45,7 @@ nano .env
 |---|---|
 | `DATABASE_URL` | La URL de Session pooler de Supabase, con tu contraseña |
 | `LETTERBOXD_USER` | Tu usuario de Letterboxd |
+| `BACKLOGGD_USER` | Tu usuario de Backloggd |
 | `TMDB_TOKEN` | [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api) → *API Read Access Token* |
 | `IGDB_CLIENT_ID` y `IGDB_CLIENT_SECRET` | Una app en [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps) (requiere verificación en dos pasos) |
 
@@ -79,9 +80,10 @@ Si un disco está en ambas, aparece una sola vez con su reseña. Si solo tiene n
 Ejecuta una vez, en este orden:
 
 ```bash
-npm run import -- data/letterboxd.zip   # historial de Letterboxd
+npm run import -- data/letterboxd.zip   # historial completo de Letterboxd
 npm run rss                             # lo más reciente de Letterboxd
-npm run backloggd                       # juegos
+npm run backloggd                       # historial de juegos (data/backloggd.json)
+npm run backloggd-rss                   # últimas reseñas de Backloggd
 node --env-file=.env scripts/aoty.js    # discos (lee data/aoty/*.html)
 npm run posters                         # pósters de películas y juegos
 npm run posters -- album                # carátulas de discos
@@ -92,7 +94,7 @@ Cada paso muestra su avance. Puedes repetirlos sin miedo: **no se duplican datos
 ### Todo en un solo comando
 
 ```bash
-npm run import -- data/letterboxd.zip && npm run rss && npm run backloggd && node --env-file=.env scripts/aoty.js && npm run posters && npm run posters -- album
+npm run import -- data/letterboxd.zip && npm run rss && npm run backloggd && npm run backloggd-rss && node --env-file=.env scripts/aoty.js && npm run posters && npm run posters -- album
 ```
 
 ## 7. Ver la página
@@ -105,21 +107,52 @@ Abre http://localhost:3000. Los botones de arriba filtran entre 🎬 películas,
 
 ## 8. Actualizar más adelante
 
+**Actualización rápida** (lo nuevo de Letterboxd y Backloggd, que tienen RSS):
+
+```bash
+npm run rss && npm run backloggd-rss && npm run posters
+```
+
 | Quiero agregar… | Hago esto |
 |---|---|
 | Películas nuevas | `npm run rss` (trae las más recientes) |
 | Muchas películas, o cambios antiguos | Descargar un ZIP nuevo e importarlo |
-| Juegos | Exportar un JSON nuevo y `npm run backloggd` |
+| Juegos nuevos con reseña | `npm run backloggd-rss` (solo las últimas 20 reseñas) |
+| Todos mis juegos | Exportar un JSON nuevo y `npm run backloggd` |
 | Discos | Guardar de nuevo las páginas de AOTY y ejecutar el paso de discos |
-| Los pósters que falten | `npm run posters` |
+| Los pósters que falten | `npm run posters` y `npm run posters -- album` |
 
-## 9. Problemas comunes
+### Cómo funciona el RSS de Backloggd
+
+`npm run backloggd-rss` lee `https://backloggd.com/u/TU_USUARIO/reviews/rss/` (también acepta otro usuario o URL: `npm run backloggd-rss -- usuario`). Trae título, año, nota, fecha, reseña, enlace y carátula de IGDB.
+
+No duplica nada: si el juego o la reseña ya venían del JSON, reutiliza el registro, conserva los datos como los spoilers y completa el enlace a Backloggd. El RSS solo incluye las **últimas 20 reseñas**, así que el historial completo sigue viniendo del JSON.
+
+## 9. Publicar tu propia copia
+
+Esta web lee tu base de datos en cada visita, así que **no sirve en GitHub Pages**. La forma más simple es [Vercel](https://vercel.com) (plan Hobby, gratis):
+
+1. Sube tu copia del proyecto a tu propio repositorio de GitHub.
+2. En [vercel.com/new](https://vercel.com/new), importa ese repositorio.
+3. En *Environment Variables* agrega solo `DATABASE_URL`. Las claves de TMDB e IGDB no hacen falta: se usan únicamente al cargar datos desde tu computador.
+4. Pulsa **Deploy**.
+
+Recuerda que lo que publicas es visible para todos, y que la página no se actualiza sola: los datos nuevos aparecen cuando los cargas a tu base.
+
+## 10. Problemas comunes
 
 - **`npm run import` parece colgado:** no lo está; hace varias consultas por fila. Mira el contador o revisa la tabla `entry` en Supabase.
 - **Faltan pósters de películas:** revisa que `TMDB_TOKEN` no esté vacío. `npm run posters` imprime qué títulos no encontró.
+- **Faltan carátulas de algunos discos:** el emparejamiento con MusicBrainz es por texto y puede fallar con nombres raros o símbolos. Esos discos se quedan sin carátula.
 - **Una página de AOTY da 0 resultados:** guárdala de nuevo como *solo HTML*, no como "página completa".
 - **Quiero empezar de cero:** en el SQL Editor de Supabase ejecuta `truncate entry, work restart identity;` y repite el paso 6.
 - **Error de conexión a la base:** revisa que uses la URL de *Session pooler* y que la contraseña no tenga caracteres especiales.
+
+### ¿Por qué las carátulas de discos cargan más lento?
+
+- **Redirecciones:** IGDB y TMDB entregan la imagen directo desde una CDN rápida. Cover Art Archive responde con una redirección a `archive.org`, que redirige otra vez al servidor de archivos, y eso suma varios viajes de red.
+- **Velocidad:** Internet Archive es más lento que las CDN comerciales de TMDB e IGDB.
+- **Tamaño:** una carátula `front-500` pesa unos 72 KB, mientras que `front-250` pesa unos 23 KB y es más del doble de rápida. Para el tamaño de la tarjeta (unos 100 px), `front-250` se sigue viendo nítida.
 
 ## Créditos y atribución
 
