@@ -121,14 +121,6 @@ Abre http://localhost:3000. Los botones de arriba filtran entre 🎬 películas,
 - **Quiero empezar de cero:** en el SQL Editor de Supabase ejecuta `truncate entry, work restart identity;` y repite el paso 6.
 - **Error de conexión a la base:** revisa que uses la URL de *Session pooler* y que la contraseña no tenga caracteres especiales.
 
-## 10. Subir cambios a GitHub
-
-```bash
-git add .
-git commit -m "Describe el cambio"
-git push
-```
-
 ## Créditos y atribución
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. Datos de juegos: IGDB. Carátulas de discos: MusicBrainz y Cover Art Archive.
