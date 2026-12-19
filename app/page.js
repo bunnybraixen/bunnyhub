@@ -1,22 +1,13 @@
+import Form from 'next/form';
 import Link from 'next/link';
 import { sql } from '../lib/db.js';
+import { SOURCE_LABELS, TYPE_META } from '../lib/reviews.js';
+import RatingBadge from './components/RatingBadge.js';
 
 export const dynamic = 'force-dynamic';
 
 const PAGE_SIZE = 25;
 const VALID_TYPES = new Set(['film', 'game', 'album']);
-
-const TYPE_META = {
-  film: { label: 'Película', icon: '🎬', sourceFallback: 'Letterboxd' },
-  game: { label: 'Juego', icon: '🎮', sourceFallback: 'Backloggd' },
-  album: { label: 'Disco', icon: '🎵', sourceFallback: 'AOTY' },
-};
-
-const SOURCE_LABELS = {
-  letterboxd: 'Letterboxd',
-  backloggd: 'Backloggd',
-  aoty: 'AOTY',
-};
 
 const FILTERS = [
   ['', 'Todo'],
@@ -25,9 +16,10 @@ const FILTERS = [
   ['album', 'Discos'],
 ];
 
-function buildHref(tipo, pagina = 1) {
+function buildHref(tipo, pagina = 1, q = '') {
   const params = new URLSearchParams();
   if (tipo) params.set('tipo', tipo);
+  if (q) params.set('q', q);
   if (pagina > 1) params.set('pagina', String(pagina));
   const qs = params.toString();
   return qs ? `/?${qs}` : '/';
@@ -56,45 +48,30 @@ function getPageItems(current, total) {
   return items;
 }
 
-function RatingBadge({ row }) {
-  if (row.rating === null || row.score === null) return null;
-  if (row.type === 'album') {
-    const val = Number(row.rating);
-    return (
-      <span className="rating-pill rating-album" title={`${val} de 100`}>
-        <strong>{val}</strong>
-        <span className="rating-scale">/100</span>
-      </span>
-    );
+async function getCommentCounts(workIds) {
+  if (!workIds.length) return new Map();
+  try {
+    const rows = await sql`
+      select work_id, count(*)::int as total
+      from comment
+      where work_id = any(${workIds})
+      group by work_id
+    `;
+    return new Map(rows.map(r => [r.work_id, r.total]));
+  } catch (err) {
+    if (err?.code === '42P01') return new Map();
+    throw err;
   }
-  const rounded = Math.round(Number(row.score) * 2) / 2;
-  const fullStars = Math.floor(rounded);
-  const hasHalf = rounded % 1 !== 0;
-  const emptyStars = Math.max(0, 5 - fullStars - (hasHalf ? 1 : 0));
-  return (
-    <span
-      className="rating-pill rating-stars"
-      aria-label={`${rounded} de 5 estrellas`}
-      title={`${rounded} / 5`}
-    >
-      <span className="stars-filled">
-        {'★'.repeat(fullStars)}
-        {hasHalf ? '½' : ''}
-      </span>
-      {emptyStars > 0 && <span className="stars-empty">{'☆'.repeat(emptyStars)}</span>}
-      <span className="rating-num">{rounded.toFixed(1).replace(/\.0$/, '')}/5</span>
-    </span>
-  );
 }
 
-function Pagination({ tipo, currentPage, totalPages }) {
+function Pagination({ tipo, q, currentPage, totalPages }) {
   if (totalPages <= 1) return null;
   const items = getPageItems(currentPage, totalPages);
 
   return (
     <nav className="pagination" aria-label="Paginación de reseñas">
       {currentPage > 1 ? (
-        <Link className="page-btn page-nav" href={buildHref(tipo, currentPage - 1)} aria-label="Página anterior">
+        <Link className="page-btn page-nav" href={buildHref(tipo, currentPage - 1, q)} aria-label="Página anterior">
           ← Anterior
         </Link>
       ) : (
@@ -116,7 +93,7 @@ function Pagination({ tipo, currentPage, totalPages }) {
           return (
             <Link
               key={item}
-              href={buildHref(tipo, item)}
+              href={buildHref(tipo, item, q)}
               className={`page-btn${isCurrent ? ' is-active' : ''}`}
               aria-current={isCurrent ? 'page' : undefined}
               aria-label={`Página ${item}`}
@@ -128,7 +105,7 @@ function Pagination({ tipo, currentPage, totalPages }) {
       </div>
 
       {currentPage < totalPages ? (
-        <Link className="page-btn page-nav" href={buildHref(tipo, currentPage + 1)} aria-label="Página siguiente">
+        <Link className="page-btn page-nav" href={buildHref(tipo, currentPage + 1, q)} aria-label="Página siguiente">
           Siguiente →
         </Link>
       ) : (
@@ -145,6 +122,10 @@ export default async function Home({ searchParams }) {
   const rawTipo = Array.isArray(sp?.tipo) ? sp.tipo[0] : sp?.tipo;
   const tipo = VALID_TYPES.has(rawTipo) ? rawTipo : '';
 
+  const rawQ = Array.isArray(sp?.q) ? sp.q[0] : sp?.q;
+  const query = typeof rawQ === 'string' ? rawQ.trim() : '';
+  const pattern = `%${query.replace(/[!%_]/g, '!$&')}%`;
+
   const rawPage = Array.isArray(sp?.pagina)
     ? sp.pagina[0]
     : (sp?.pagina ?? (Array.isArray(sp?.page) ? sp.page[0] : sp?.page));
@@ -152,19 +133,26 @@ export default async function Home({ searchParams }) {
   const requestedPage = Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
 
   const countRows = await sql`
-    select w.type, count(distinct w.id)::int as total
+    select w.type,
+      count(distinct w.id)::int as total,
+      count(distinct w.id) filter (where ${query} = '' or w.title ilike ${pattern} escape '!')::int as matched
     from work w
     join entry e on e.work_id = w.id
     where e.review is not null or w.type = 'album'
     group by w.type
   `;
 
-  const counts = { film: 0, game: 0, album: 0 };
+  const allCounts = { film: 0, game: 0, album: 0 };
+  const matchedCounts = { film: 0, game: 0, album: 0 };
   for (const c of countRows) {
-    if (c.type in counts) counts[c.type] = c.total;
+    if (c.type in allCounts) {
+      allCounts[c.type] = c.total;
+      matchedCounts[c.type] = c.matched;
+    }
   }
-  const totalAll = counts.film + counts.game + counts.album;
-  const totalFiltered = tipo ? counts[tipo] : totalAll;
+  const totalAll = allCounts.film + allCounts.game + allCounts.album;
+  const totalMatchedAll = matchedCounts.film + matchedCounts.game + matchedCounts.album;
+  const totalFiltered = tipo ? matchedCounts[tipo] : totalMatchedAll;
   const totalPages = Math.max(1, Math.ceil(totalFiltered / PAGE_SIZE));
   const currentPage = Math.min(requestedPage, totalPages);
   const offset = (currentPage - 1) * PAGE_SIZE;
@@ -180,12 +168,15 @@ export default async function Home({ searchParams }) {
       join entry e on e.work_id = w.id
       where (e.review is not null or w.type = 'album')
         and (${tipo} = '' or w.type = ${tipo})
+        and (${query} = '' or w.title ilike ${pattern} escape '!')
       order by w.id, e.watched_on desc nulls last
     ) t
     order by watched_on desc nulls last, title
     limit ${PAGE_SIZE} offset ${offset}
   `;
 
+  const commentCounts = await getCommentCounts(rows.map(r => r.id));
+  const currentHref = buildHref(tipo, currentPage, query);
   const startItem = totalFiltered === 0 ? 0 : offset + 1;
   const endItem = offset + rows.length;
 
@@ -208,14 +199,40 @@ export default async function Home({ searchParams }) {
           </div>
         </div>
 
+        <Form action="/" className="search-form" role="search">
+          {tipo && <input type="hidden" name="tipo" value={tipo} />}
+          <div className="search-field">
+            <svg className="search-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
+              <path d="M20 20L16.2 16.2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+            <input
+              key={query}
+              type="search"
+              name="q"
+              defaultValue={query}
+              placeholder="Buscar por título o artista..."
+              aria-label="Buscar por título o artista"
+            />
+            {query && (
+              <Link href={buildHref(tipo, 1, '')} className="search-clear" aria-label="Limpiar búsqueda">
+                ✕
+              </Link>
+            )}
+          </div>
+          <button type="submit" className="search-submit">
+            Buscar
+          </button>
+        </Form>
+
         <nav className="filters" aria-label="Filtrar por tipo">
           {FILTERS.map(([value, label]) => {
-            const count = value ? counts[value] : totalAll;
+            const count = value ? matchedCounts[value] : totalMatchedAll;
             const icon = value ? TYPE_META[value].icon : '✨';
             return (
               <Link
                 key={value || 'all'}
-                href={buildHref(value, 1)}
+                href={buildHref(value, 1, query)}
                 className={`filter-pill${tipo === value ? ' is-active' : ''}`}
                 aria-current={tipo === value ? 'page' : undefined}
               >
@@ -231,10 +248,21 @@ export default async function Home({ searchParams }) {
       <div className="results-bar">
         <p className="results-summary">
           {totalFiltered === 0 ? (
-            'No hay reseñas para mostrar.'
+            query ? (
+              <>
+                No hay títulos que coincidan con <strong>“{query}”</strong>.
+              </>
+            ) : (
+              'No hay reseñas para mostrar.'
+            )
           ) : (
             <>
               Mostrando <strong>{startItem}–{endItem}</strong> de <strong>{totalFiltered}</strong>
+              {query && (
+                <>
+                  {' '}para <strong>“{query}”</strong>
+                </>
+              )}
             </>
           )}
         </p>
@@ -245,14 +273,14 @@ export default async function Home({ searchParams }) {
             </span>
             <div className="mini-nav">
               {currentPage > 1 ? (
-                <Link href={buildHref(tipo, currentPage - 1)} className="mini-btn" aria-label="Página anterior">
+                <Link href={buildHref(tipo, currentPage - 1, query)} className="mini-btn" aria-label="Página anterior">
                   ←
                 </Link>
               ) : (
                 <span className="mini-btn is-disabled" aria-disabled="true">←</span>
               )}
               {currentPage < totalPages ? (
-                <Link href={buildHref(tipo, currentPage + 1)} className="mini-btn" aria-label="Página siguiente">
+                <Link href={buildHref(tipo, currentPage + 1, query)} className="mini-btn" aria-label="Página siguiente">
                   →
                 </Link>
               ) : (
@@ -268,22 +296,28 @@ export default async function Home({ searchParams }) {
           {rows.map(r => {
             const meta = TYPE_META[r.type] ?? { label: r.type, icon: '•', sourceFallback: '' };
             const sourceLabel = SOURCE_LABELS[r.source] ?? meta.sourceFallback;
+            const commentsTotal = commentCounts.get(r.id) ?? 0;
+            const detailHref = currentHref === '/'
+              ? `/resena/${r.id}`
+              : `/resena/${r.id}?volver=${encodeURIComponent(currentHref)}`;
             return (
               <li key={r.id} className={`review-card type-${r.type}`}>
                 <div className={`poster-wrap ${r.type}`}>
-                  {r.poster_url ? (
-                    <img
-                      className={r.type}
-                      src={r.poster_url}
-                      alt={`Portada de ${r.title}`}
-                      loading="lazy"
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : (
-                    <span className={`noposter ${r.type}`} aria-hidden="true">
-                      <span>{meta.icon}</span>
-                    </span>
-                  )}
+                  <Link href={detailHref} className="poster-link" aria-label={`Ver reseña y comentarios de ${r.title}`}>
+                    {r.poster_url ? (
+                      <img
+                        className={r.type}
+                        src={r.poster_url}
+                        alt={`Portada de ${r.title}`}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <span className={`noposter ${r.type}`} aria-hidden="true">
+                        <span>{meta.icon}</span>
+                      </span>
+                    )}
+                  </Link>
                 </div>
 
                 <div className="card-body">
@@ -297,15 +331,22 @@ export default async function Home({ searchParams }) {
                   </div>
 
                   <h2 className="card-title">
-                    {r.url ? (
-                      <a href={r.url} target="_blank" rel="noreferrer noopener">
-                        {r.title}
-                        <span className="ext-arrow" aria-hidden="true"> ↗</span>
-                      </a>
-                    ) : (
-                      <span>{r.title}</span>
-                    )}
+                    <Link href={detailHref} className="title-detail-link">
+                      {r.title}
+                    </Link>
                     {r.year > 0 && <span className="year-tag">{r.year}</span>}
+                    {r.url && (
+                      <a
+                        href={r.url}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="ext-link"
+                        title={`Abrir en ${sourceLabel || 'sitio original'}`}
+                        aria-label={`Abrir ${r.title} en ${sourceLabel || 'sitio original'}`}
+                      >
+                        ↗
+                      </a>
+                    )}
                   </h2>
 
                   {r.rating !== null && r.score !== null && (
@@ -324,6 +365,17 @@ export default async function Home({ searchParams }) {
                       <blockquote className="review-text">{r.review}</blockquote>
                     )
                   )}
+
+                  <div className="card-actions">
+                    <Link href={detailHref} className="comment-link">
+                      <span aria-hidden="true">💬</span>
+                      <span>
+                        {commentsTotal > 0
+                          ? `${commentsTotal} ${commentsTotal === 1 ? 'comentario' : 'comentarios'}`
+                          : 'Comentarios'}
+                      </span>
+                    </Link>
+                  </div>
                 </div>
               </li>
             );
@@ -331,8 +383,8 @@ export default async function Home({ searchParams }) {
         </ul>
       ) : (
         <div className="empty-state">
-          <p>No se encontraron reseñas en esta categoría.</p>
-          {tipo && (
+          <p>No se encontraron reseñas con los filtros actuales.</p>
+          {(tipo || query) && (
             <Link href="/" className="filter-pill is-active">
               Ver todo
             </Link>
@@ -340,7 +392,7 @@ export default async function Home({ searchParams }) {
         </div>
       )}
 
-      <Pagination tipo={tipo} currentPage={currentPage} totalPages={totalPages} />
+      <Pagination tipo={tipo} q={query} currentPage={currentPage} totalPages={totalPages} />
 
       <footer className="site-footer">
         <small>

@@ -12,6 +12,7 @@
     "import": "node --env-file=.env scripts/import.js",
     "rss": "node --env-file=.env scripts/rss.js",
     "migrate": "node --env-file=.env scripts/migrate.js",
+    "migrate:comments": "node --env-file=.env scripts/migrate_003.js",
     "backloggd": "node --env-file=.env scripts/backloggd.js",
     "backloggd-rss": "node --env-file=.env scripts/backloggd-rss.js",
     "posters": "node --env-file=.env scripts/posters.js"
