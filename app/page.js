@@ -1,7 +1,9 @@
 import Form from 'next/form';
 import Link from 'next/link';
+import { after } from 'next/server';
 import { sql } from '../lib/db.js';
 import { SOURCE_LABELS, TYPE_META } from '../lib/reviews.js';
+import { syncIfStale } from '../lib/sync.js';
 import RatingBadge from './components/RatingBadge.js';
 
 export const dynamic = 'force-dynamic';
@@ -118,6 +120,10 @@ function Pagination({ tipo, q, currentPage, totalPages }) {
 }
 
 export default async function Home({ searchParams }) {
+  // Trae reseñas nuevas de Letterboxd y Backloggd después de responder,
+  // como mucho una vez cada 15 minutos (ver lib/sync.js).
+  after(() => syncIfStale().catch(e => console.error('Sync en segundo plano:', e.message)));
+
   const sp = await searchParams;
   const rawTipo = Array.isArray(sp?.tipo) ? sp.tipo[0] : sp?.tipo;
   const tipo = VALID_TYPES.has(rawTipo) ? rawTipo : '';
