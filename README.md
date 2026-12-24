@@ -2,6 +2,16 @@
 
 Hub personal de entretenimiento: una sola página con lo que has visto, jugado y escuchado, con tu reseña, tu nota y el póster o la carátula.
 
+**[Ver en vivo](https://bunnyhub-ten.vercel.app/)**
+
+![Next.js](https://img.shields.io/badge/Next.js_16-React_19-000000) ![Node.js](https://img.shields.io/badge/Node.js-20-339933) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Supabase-336791) ![Vercel](https://img.shields.io/badge/Deploy-Vercel-000000)
+
+| | |
+|---|---|
+| ![BunnyHub 1](https://bunnybraixen.github.io/img/b1.png) | ![BunnyHub 2](https://bunnybraixen.github.io/img/b2.png) |
+
+**Tecnologías:** Next.js 16 y React 19 en el frontend, scripts de importación en Node.js (ZIP, CSV, XML/RSS y HTML), PostgreSQL en Supabase y despliegue en Vercel. Usa las APIs de TMDB, IGDB, MusicBrainz y Cover Art Archive.
+
 | | Fuente | Qué trae |
 |---|---|---|
 | 🎬 Películas | Letterboxd (ZIP + RSS) | Solo las que tienen reseña |
