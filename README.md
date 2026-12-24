@@ -117,7 +117,18 @@ Abre http://localhost:3000. Los botones de arriba filtran entre 🎬 películas,
 
 ## 8. Actualizar más adelante
 
-**Actualización rápida** (lo nuevo de Letterboxd y Backloggd, que tienen RSS):
+### Sincronización automática
+
+Una vez publicada en Vercel, la página trae sola lo nuevo de los RSS de Letterboxd y Backloggd:
+
+- **Con cada visita**: después de mostrar la página revisa los RSS, como mucho una vez cada 15 minutos. Lo nuevo aparece al recargar.
+- **Una vez al día**: el cron de `vercel.json` llama a `/api/sync` a las 11:00 UTC, aunque nadie entre.
+
+Usa `LETTERBOXD_USER` y `BACKLOGGD_USER` (si faltan, `bunnybraixen`). Para las películas nuevas toma el póster de TMDB si `TMDB_TOKEN` está en Vercel, y si no, el del propio RSS. Opcional: con `CRON_SECRET` en Vercel, el cron diario sincroniza siempre, sin esperar los 15 minutos. El código está en `lib/sync.js`.
+
+Los discos de AOTY y las exportaciones completas siguen cargándose a mano:
+
+**Actualización manual** (lo nuevo de Letterboxd y Backloggd, que tienen RSS):
 
 ```bash
 npm run rss && npm run backloggd-rss && npm run posters
@@ -147,7 +158,7 @@ Esta web lee tu base de datos en cada visita, así que **no sirve en GitHub Page
 3. En *Environment Variables* agrega solo `DATABASE_URL`. Las claves de TMDB e IGDB no hacen falta: se usan únicamente al cargar datos desde tu computador.
 4. Pulsa **Deploy**.
 
-Recuerda que lo que publicas es visible para todos, y que la página no se actualiza sola: los datos nuevos aparecen cuando los cargas a tu base.
+Recuerda que lo que publicas es visible para todos. Las reseñas nuevas de Letterboxd y Backloggd llegan solas (ver sección 8); los discos y las exportaciones completas aparecen cuando los cargas a tu base.
 
 ## 10. Problemas comunes
 
