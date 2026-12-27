@@ -17,8 +17,9 @@ Hub personal de entretenimiento: una sola página con lo que has visto, jugado y
 | 🎬 Películas | Letterboxd (ZIP + RSS) | Solo las que tienen reseña |
 | 🎮 Juegos | Backloggd (JSON + RSS) | Solo los que tienen reseña |
 | 🎵 Discos | Album of the Year (HTML guardados) | Reseñas y notas, unidas por disco |
+| 📚 Libros | Goodreads (CSV) | Solo los leídos que tienen reseña |
 
-Pósters: TMDB (películas) e IGDB (juegos). Carátulas de discos: MusicBrainz y Cover Art Archive.
+Pósters: TMDB (películas) e IGDB (juegos). Carátulas de discos: MusicBrainz y Cover Art Archive. Portadas de libros: Open Library.
 
 ---
 
@@ -67,6 +68,7 @@ nano .env
 data/
 ├── letterboxd.zip      ← exportación de Letterboxd
 ├── backloggd.json      ← exportación de Backloggd
+├── goodreads_library_export.csv  ← exportación de Goodreads
 └── aoty/               ← páginas de Album of the Year guardadas
     ├── reviews1.html … reviews6.html
     └── ratings1.html … ratings7.html
@@ -75,6 +77,8 @@ data/
 **Letterboxd:** Configuración → *Import & Export* → *Export your data*. Deja el ZIP como `data/letterboxd.zip`.
 
 **Backloggd:** guarda tu JSON como `data/backloggd.json`.
+
+**Goodreads:** en un navegador (no en la app) abre `goodreads.com/review/import` → *Export Library*, espera el enlace con la fecha y guarda el CSV en `data/`. Goodreads apagó sus RSS en octubre de 2026, así que esto se repite a mano cuando quieras actualizar.
 
 **Album of the Year:** abre cada página en el navegador y guárdala con **Ctrl+S** (*solo HTML*), con un nombre distinto cada una:
 
@@ -95,7 +99,8 @@ npm run rss                             # lo más reciente de Letterboxd
 npm run backloggd                       # historial de juegos (data/backloggd.json)
 npm run backloggd-rss                   # últimas reseñas de Backloggd
 node --env-file=.env scripts/aoty.js    # discos (lee data/aoty/*.html)
-npm run posters                         # pósters de películas y juegos
+npm run goodreads                       # libros leídos (data/goodreads_library_export.csv)
+npm run posters                         # todos los pósters, carátulas y portadas
 npm run posters -- album                # carátulas de discos
 ```
 
@@ -113,7 +118,7 @@ npm run import -- data/letterboxd.zip && npm run rss && npm run backloggd && npm
 npm run dev
 ```
 
-Abre http://localhost:3000. Los botones de arriba filtran entre 🎬 películas, 🎮 juegos y 🎵 discos.
+Abre http://localhost:3000. Los botones de arriba filtran entre 🎬 películas, 🎮 juegos, 🎵 discos y 📚 libros.
 
 ## 8. Actualizar más adelante
 
@@ -141,6 +146,7 @@ npm run rss && npm run backloggd-rss && npm run posters
 | Juegos nuevos con reseña | `npm run backloggd-rss` (solo las últimas 20 reseñas) |
 | Todos mis juegos | Exportar un JSON nuevo y `npm run backloggd` |
 | Discos | Guardar de nuevo las páginas de AOTY y ejecutar el paso de discos |
+| Libros | Exportar un CSV nuevo, `npm run goodreads` y `npm run posters -- book` |
 | Los pósters que falten | `npm run posters` y `npm run posters -- album` |
 
 ### Cómo funciona el RSS de Backloggd

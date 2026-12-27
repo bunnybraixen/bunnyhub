@@ -1,8 +1,8 @@
 import './globals.css';
 
 export const metadata = {
-  title: 'BunnyHub — Reseñas de cine, juegos y discos',
-  description: 'Archivo personal de reseñas y puntuaciones de Letterboxd, Backloggd y Album of the Year.',
+  title: 'BunnyHub — Reseñas de cine, juegos, discos y libros',
+  description: 'Archivo personal de reseñas y puntuaciones de Letterboxd, Backloggd, Album of the Year y Goodreads.',
 };
 
 export default function Layout({ children }) {

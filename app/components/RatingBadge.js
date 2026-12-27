@@ -10,21 +10,23 @@ export default function RatingBadge({ row }) {
     );
   }
   const rounded = Math.round(Number(row.score) * 2) / 2;
+  // Goodreads permite cuartos (4.25): las estrellas se redondean, el número no
+  const shown = row.type === 'book' ? Number(row.score) : rounded;
   const fullStars = Math.floor(rounded);
   const hasHalf = rounded % 1 !== 0;
   const emptyStars = Math.max(0, 5 - fullStars - (hasHalf ? 1 : 0));
   return (
     <span
       className="rating-pill rating-stars"
-      aria-label={`${rounded} de 5 estrellas`}
-      title={`${rounded} / 5`}
+      aria-label={`${shown} de 5 estrellas`}
+      title={`${shown} / 5`}
     >
       <span className="stars-filled">
         {'★'.repeat(fullStars)}
         {hasHalf ? '½' : ''}
       </span>
       {emptyStars > 0 && <span className="stars-empty">{'☆'.repeat(emptyStars)}</span>}
-      <span className="rating-num">{rounded.toFixed(1).replace(/\.0$/, '')}/5</span>
+      <span className="rating-num">{shown}/5</span>
     </span>
   );
 }

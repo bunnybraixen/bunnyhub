@@ -9,13 +9,14 @@ import RatingBadge from './components/RatingBadge.js';
 export const dynamic = 'force-dynamic';
 
 const PAGE_SIZE = 25;
-const VALID_TYPES = new Set(['film', 'game', 'album']);
+const VALID_TYPES = new Set(['film', 'game', 'album', 'book']);
 
 const FILTERS = [
   ['', 'Todo'],
   ['film', 'Películas'],
   ['game', 'Juegos'],
   ['album', 'Discos'],
+  ['book', 'Libros'],
 ];
 
 function buildHref(tipo, pagina = 1, q = '') {
@@ -148,16 +149,16 @@ export default async function Home({ searchParams }) {
     group by w.type
   `;
 
-  const allCounts = { film: 0, game: 0, album: 0 };
-  const matchedCounts = { film: 0, game: 0, album: 0 };
+  const allCounts = { film: 0, game: 0, album: 0, book: 0 };
+  const matchedCounts = { film: 0, game: 0, album: 0, book: 0 };
   for (const c of countRows) {
     if (c.type in allCounts) {
       allCounts[c.type] = c.total;
       matchedCounts[c.type] = c.matched;
     }
   }
-  const totalAll = allCounts.film + allCounts.game + allCounts.album;
-  const totalMatchedAll = matchedCounts.film + matchedCounts.game + matchedCounts.album;
+  const totalAll = allCounts.film + allCounts.game + allCounts.album + allCounts.book;
+  const totalMatchedAll = matchedCounts.film + matchedCounts.game + matchedCounts.album + matchedCounts.book;
   const totalFiltered = tipo ? matchedCounts[tipo] : totalMatchedAll;
   const totalPages = Math.max(1, Math.ceil(totalFiltered / PAGE_SIZE));
   const currentPage = Math.min(requestedPage, totalPages);
@@ -195,7 +196,7 @@ export default async function Home({ searchParams }) {
             <div>
               <h1>BunnyHub</h1>
               <p className="subtitle">
-                Bitácora de reseñas de cine, videojuegos y discos desde Letterboxd, Backloggd y AOTY.
+                Bitácora de reseñas de cine, videojuegos, discos y libros desde Letterboxd, Backloggd, AOTY y Goodreads.
               </p>
             </div>
           </div>
@@ -217,8 +218,8 @@ export default async function Home({ searchParams }) {
               type="search"
               name="q"
               defaultValue={query}
-              placeholder="Buscar por título o artista..."
-              aria-label="Buscar por título o artista"
+              placeholder="Buscar por título, artista o autor..."
+              aria-label="Buscar por título, artista o autor"
             />
             {query && (
               <Link href={buildHref(tipo, 1, '')} className="search-clear" aria-label="Limpiar búsqueda">
@@ -402,7 +403,7 @@ export default async function Home({ searchParams }) {
 
       <footer className="site-footer">
         <small>
-          This product uses the TMDB API but is not endorsed or certified by TMDB. Datos de juegos: IGDB.
+          This product uses the TMDB API but is not endorsed or certified by TMDB. Datos de juegos: IGDB. Portadas de libros: Open Library.
         </small>
       </footer>
     </main>
