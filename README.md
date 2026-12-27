@@ -40,10 +40,10 @@ npm install
 ## 3. Base de datos
 
 1. En Supabase crea un proyecto y guarda la contraseña (mejor solo letras y números).
-2. Abre **SQL Editor** y ejecuta, en este orden:
-   1. el contenido de `db/schema.sql`
-   2. el contenido de `db/migrate_002.sql`
+2. Abre **SQL Editor** y ejecuta el contenido de `db/schema.sql`. Ya incluye todas las migraciones.
 3. Pulsa **Connect** y copia la URL de **Session pooler**.
+
+¿Tu base ya existía? No repitas `schema.sql`: ejecuta solo las migraciones que falten. Para el panel es `db/migrate_005.sql` (o `npm run migrate:sync`), que no borra nada. **No ejecutes `db/migrate_002.sql` en una base con datos**: está hecha para vaciar las reseñas.
 
 ## 4. Claves (`.env`)
 
@@ -60,6 +60,7 @@ nano .env
 | `GOODREADS_USER` | El número que sale en la URL de tu perfil de Goodreads (el perfil debe ser público) |
 | `TMDB_TOKEN` | [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api) → *API Read Access Token* |
 | `IGDB_CLIENT_ID` y `IGDB_CLIENT_SECRET` | Una app en [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps) (requiere verificación en dos pasos) |
+| `SETUP_TOKEN` | Código para crear la contraseña del panel `/sync` (ver sección 9). En producción va en Vercel, no aquí |
 
 `.env` y la carpeta `data/` están en `.gitignore`: **nunca se suben a GitHub**.
 
@@ -105,7 +106,7 @@ npm run posters                         # todos los pósters, carátulas y porta
 npm run posters -- album                # carátulas de discos
 ```
 
-Cada paso muestra su avance. Puedes repetirlos sin miedo: **no se duplican datos**. La excepción es AOTY, que reconstruye todos los discos desde los HTML en cada ejecución, y por eso conviene volver a lanzar las carátulas después.
+Cada paso muestra su avance. Puedes repetirlos sin miedo: **no se duplican datos**. La excepción es `scripts/aoty.js`, que borra todos los discos **y sus comentarios** y los reconstruye desde los HTML; después conviene volver a lanzar las carátulas. Para actualizar sin perder nada, sube los HTML en `/sync` (sección 9).
 
 ### Todo en un solo comando
 
@@ -152,9 +153,10 @@ npm run rss && npm run backloggd-rss && npm run posters
 | Muchas películas, o cambios antiguos | Descargar un ZIP nuevo e importarlo |
 | Juegos nuevos con reseña | `npm run backloggd-rss` (solo las últimas 20 reseñas) |
 | Todos mis juegos | Exportar un JSON nuevo y `npm run backloggd` |
-| Discos | Guardar de nuevo las páginas de AOTY y ejecutar el paso de discos |
+| Discos | Guardar las páginas de AOTY y subirlas en `/sync` |
 | Libros | Nada: llegan solos (o `npm run goodreads-widget`) |
-| Fechas, reseñas largas o spoilers de libros | Exportar un CSV nuevo y `npm run goodreads` |
+| Fechas, reseñas largas o spoilers de libros | Exportar un CSV nuevo y subirlo en `/sync` (o `npm run goodreads`) |
+| Borrar algo para siempre | `/sync` → *Borrar* |
 | Los pósters que falten | `npm run posters` y `npm run posters -- album` |
 
 ### Cómo funciona el RSS de Backloggd
@@ -163,24 +165,47 @@ npm run rss && npm run backloggd-rss && npm run posters
 
 No duplica nada: si el juego o la reseña ya venían del JSON, reutiliza el registro, conserva los datos como los spoilers y completa el enlace a Backloggd. El RSS solo incluye las **últimas 20 reseñas**, así que el historial completo sigue viniendo del JSON.
 
-## 9. Publicar tu propia copia
+## 9. Panel privado (`/sync`)
+
+En `/sync` puedes subir historial, buscar portadas y borrar obras desde el navegador.
+
+**Activarlo**
+
+1. Ejecuta `db/migrate_005.sql` en el SQL Editor de Supabase.
+2. Genera un código con `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` y guárdalo en Vercel como `SETUP_TOKEN` (32 caracteres o más). Vuelve a desplegar.
+3. Abre `/sync`, escribe el código y crea tu contraseña (mínimo 12 caracteres). Solo puede haber un administrador, y esa pantalla no vuelve a aparecer.
+
+**¿Olvidaste la contraseña?** Desde tu computador, con tu `.env`: `npm run sync:reset`. Borra la contraseña y todas las sesiones, no las reseñas. Después se crea otra en `/sync` con el `SETUP_TOKEN`.
+
+**Subir historial** (máximo 2 MB en total; los archivos no se guardan)
+
+- **Goodreads:** el CSV de *Export Library*. Sigue las mismas reglas que `npm run goodreads`.
+- **AOTY:** las páginas de *ratings* y *reviews* guardadas como *solo HTML* (sección 5), varias a la vez. Para lo nuevo suelen bastar las primeras de cada lista. A diferencia de `scripts/aoty.js`, **no borra nada**: agrega y actualiza por ID de disco, y conserva comentarios y reseñas.
+
+Primero muestra una vista previa y solo guarda al confirmar, todo o nada.
+
+**Borrar permanentemente.** Borra la obra con sus entradas, comentarios y datos originales, y la bloquea para que ninguna sincronización ni importación la vuelva a crear. El bloqueo usa el tipo, el título y el año, así que un remake de otro año no se bloquea; si falta el año, basta el título. En **Bloqueadas** puedes permitirla de nuevo.
+
+**Seguridad.** Contraseña con scrypt, sesiones de 7 días guardadas solo como hash, espera creciente tras 5 intentos fallidos y tablas con RLS sin políticas. `/api/sync` es otra cosa: la ruta del cron.
+
+## 10. Publicar tu propia copia
 
 Esta web lee tu base de datos en cada visita, así que **no sirve en GitHub Pages**. La forma más simple es [Vercel](https://vercel.com) (plan Hobby, gratis):
 
 1. Sube tu copia del proyecto a tu propio repositorio de GitHub.
 2. En [vercel.com/new](https://vercel.com/new), importa ese repositorio.
-3. En *Environment Variables* agrega solo `DATABASE_URL`. Las claves de TMDB e IGDB no hacen falta: se usan únicamente al cargar datos desde tu computador.
+3. En *Environment Variables* agrega `DATABASE_URL` y, si quieres el panel privado, `SETUP_TOKEN` (sección 9). Las claves de TMDB e IGDB no hacen falta: se usan únicamente al cargar datos desde tu computador.
 4. Pulsa **Deploy**.
 
 Recuerda que lo que publicas es visible para todos. Las reseñas nuevas de Letterboxd y Backloggd llegan solas (ver sección 8); los discos y las exportaciones completas aparecen cuando los cargas a tu base.
 
-## 10. Problemas comunes
+## 11. Problemas comunes
 
 - **`npm run import` parece colgado:** no lo está; hace varias consultas por fila. Mira el contador o revisa la tabla `entry` en Supabase.
 - **Faltan pósters de películas:** revisa que `TMDB_TOKEN` no esté vacío. `npm run posters` imprime qué títulos no encontró.
 - **Faltan carátulas de algunos discos:** el emparejamiento con MusicBrainz es por texto y puede fallar con nombres raros o símbolos. Esos discos se quedan sin carátula.
 - **Una página de AOTY da 0 resultados:** guárdala de nuevo como *solo HTML*, no como "página completa".
-- **Quiero empezar de cero:** en el SQL Editor de Supabase ejecuta `truncate entry, work restart identity;` y repite el paso 6.
+- **Quiero empezar de cero:** en el SQL Editor de Supabase ejecuta `truncate comment, entry, work restart identity;` (también borra los comentarios) y repite el paso 6.
 - **Error de conexión a la base:** revisa que uses la URL de *Session pooler* y que la contraseña no tenga caracteres especiales.
 
 ### ¿Por qué las carátulas de discos cargan más lento?

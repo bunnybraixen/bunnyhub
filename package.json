@@ -13,6 +13,8 @@
     "rss": "node --env-file=.env scripts/rss.js",
     "migrate": "node --env-file=.env scripts/migrate.js",
     "migrate:comments": "node --env-file=.env scripts/migrate_003.js",
+    "migrate:sync": "node --env-file=.env scripts/migrate_005.js",
+    "sync:reset": "node --env-file=.env scripts/sync-reset.js",
     "backloggd": "node --env-file=.env scripts/backloggd.js",
     "backloggd-rss": "node --env-file=.env scripts/backloggd-rss.js",
     "goodreads": "node --env-file=.env scripts/goodreads.js",

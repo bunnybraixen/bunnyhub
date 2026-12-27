@@ -1,6 +1,7 @@
 import Form from 'next/form';
 import Link from 'next/link';
 import { after } from 'next/server';
+import { adminState } from '../lib/auth.js';
 import { sql } from '../lib/db.js';
 import { SOURCE_LABELS, TYPE_META } from '../lib/reviews.js';
 import { syncIfStale } from '../lib/sync.js';
@@ -65,6 +66,12 @@ async function getCommentCounts(workIds) {
     if (err?.code === '42P01') return new Map();
     throw err;
   }
+}
+
+// Base vacía y panel sin contraseña: la portada enlaza a /sync para empezar
+async function needsSetup() {
+  const [{ empty }] = await sql`select not exists (select 1 from work) as empty`;
+  return empty && (await adminState()) === 'setup';
 }
 
 function Pagination({ tipo, q, currentPage, totalPages }) {
@@ -183,6 +190,7 @@ export default async function Home({ searchParams }) {
   `;
 
   const commentCounts = await getCommentCounts(rows.map(r => r.id));
+  const showSetup = totalAll === 0 && (await needsSetup());
   const currentHref = buildHref(tipo, currentPage, query);
   const startItem = totalFiltered === 0 ? 0 : offset + 1;
   const endItem = offset + rows.length;
@@ -390,7 +398,12 @@ export default async function Home({ searchParams }) {
         </ul>
       ) : (
         <div className="empty-state">
-          <p>No se encontraron reseñas con los filtros actuales.</p>
+          <p>{showSetup ? 'BunnyHub todavía está vacío.' : 'No se encontraron reseñas con los filtros actuales.'}</p>
+          {showSetup && (
+            <Link href="/sync" prefetch={false} className="filter-pill is-active">
+              Configurar el panel
+            </Link>
+          )}
           {(tipo || query) && (
             <Link href="/" className="filter-pill is-active">
               Ver todo
