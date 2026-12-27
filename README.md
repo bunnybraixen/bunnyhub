@@ -17,7 +17,7 @@ Hub personal de entretenimiento: una sola página con lo que has visto, jugado y
 | 🎬 Películas | Letterboxd (ZIP + RSS) | Solo las que tienen reseña |
 | 🎮 Juegos | Backloggd (JSON + RSS) | Solo los que tienen reseña |
 | 🎵 Discos | Album of the Year (HTML guardados) | Reseñas y notas, unidas por disco |
-| 📚 Libros | Goodreads (CSV) | Los leídos, con o sin reseña (los ocultos se eligen en `lib/goodreads.js`) |
+| 📚 Libros | Goodreads (widget + CSV) | Los leídos, con o sin reseña (los ocultos se eligen en `lib/goodreads.js`) |
 
 Pósters: TMDB (películas) e IGDB (juegos). Carátulas de discos: MusicBrainz y Cover Art Archive. Portadas de libros: Open Library.
 
@@ -57,6 +57,7 @@ nano .env
 | `DATABASE_URL` | La URL de Session pooler de Supabase, con tu contraseña |
 | `LETTERBOXD_USER` | Tu usuario de Letterboxd |
 | `BACKLOGGD_USER` | Tu usuario de Backloggd |
+| `GOODREADS_USER` | El número que sale en la URL de tu perfil de Goodreads (el perfil debe ser público) |
 | `TMDB_TOKEN` | [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api) → *API Read Access Token* |
 | `IGDB_CLIENT_ID` y `IGDB_CLIENT_SECRET` | Una app en [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps) (requiere verificación en dos pasos) |
 
@@ -78,7 +79,7 @@ data/
 
 **Backloggd:** guarda tu JSON como `data/backloggd.json`.
 
-**Goodreads:** en un navegador (no en la app) abre `goodreads.com/review/import` → *Export Library*, espera el enlace con la fecha y guarda el CSV en `data/`. Goodreads apagó sus RSS en octubre de 2026, así que esto se repite a mano cuando quieras actualizar.
+**Goodreads:** en un navegador (no en la app) abre `goodreads.com/review/import` → *Export Library*, espera el enlace con la fecha y guarda el CSV en `data/`. Goodreads apagó sus RSS en octubre de 2026, así que lo nuevo llega por su widget público (ver sección 8) y el CSV sirve para el historial, las fechas y las reseñas largas.
 
 **Album of the Year:** abre cada página en el navegador y guárdala con **Ctrl+S** (*solo HTML*), con un nombre distinto cada una:
 
@@ -124,12 +125,18 @@ Abre http://localhost:3000. Los botones de arriba filtran entre 🎬 películas,
 
 ### Sincronización automática
 
-Una vez publicada en Vercel, la página trae sola lo nuevo de los RSS de Letterboxd y Backloggd:
+Una vez publicada en Vercel, la página trae sola lo nuevo de los RSS de Letterboxd y Backloggd, y del widget de Goodreads:
 
 - **Con cada visita**: después de mostrar la página revisa los RSS, como mucho una vez cada 15 minutos. Lo nuevo aparece al recargar.
 - **Una vez al día**: el cron de `vercel.json` llama a `/api/sync` a las 11:00 UTC, aunque nadie entre.
 
 Usa `LETTERBOXD_USER` y `BACKLOGGD_USER` (si faltan, `bunnybraixen`). Para las películas nuevas toma el póster de TMDB si `TMDB_TOKEN` está en Vercel, y si no, el del propio RSS. Opcional: con `CRON_SECRET` en Vercel, el cron diario sincroniza siempre, sin esperar los 15 minutos. El código está en `lib/sync.js`.
+
+**Goodreads** se lee desde el widget público de la estantería *read* (`GOODREADS_USER`; si falta, el de BunnyBraixen), en `lib/goodreads-widget.js`. Trae los últimos 100 libros con nota, reseña y portada, con estos límites:
+
+- **Fecha:** el widget no la trae, así que un libro nuevo queda con el día en que se detectó.
+- **Reseñas largas:** llegan cortadas (unos 240 caracteres). Si la completa ya vino del CSV, no se pisa.
+- **Spoilers:** el widget no avisa. Si la reseña contiene la palabra "spoiler", se oculta sola.
 
 Los discos de AOTY y las exportaciones completas siguen cargándose a mano:
 
@@ -146,7 +153,8 @@ npm run rss && npm run backloggd-rss && npm run posters
 | Juegos nuevos con reseña | `npm run backloggd-rss` (solo las últimas 20 reseñas) |
 | Todos mis juegos | Exportar un JSON nuevo y `npm run backloggd` |
 | Discos | Guardar de nuevo las páginas de AOTY y ejecutar el paso de discos |
-| Libros | Exportar un CSV nuevo, `npm run goodreads` y `npm run posters -- book` |
+| Libros | Nada: llegan solos (o `npm run goodreads-widget`) |
+| Fechas, reseñas largas o spoilers de libros | Exportar un CSV nuevo y `npm run goodreads` |
 | Los pósters que falten | `npm run posters` y `npm run posters -- album` |
 
 ### Cómo funciona el RSS de Backloggd
