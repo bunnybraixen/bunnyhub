@@ -21,6 +21,8 @@
   --game-ink: #0f766e;
   --album-bg: rgba(107, 53, 201, 0.11);
   --album-ink: #5b21b6;
+  --book-bg: rgba(29, 78, 216, 0.1);
+  --book-ink: #1e40af;
   --spoiler-bg: rgba(217, 119, 6, 0.08);
   --spoiler-border: rgba(217, 119, 6, 0.28);
   --spoiler-ink: #92400e;
@@ -49,6 +51,8 @@
     --game-ink: #5eead4;
     --album-bg: rgba(167, 139, 250, 0.16);
     --album-ink: #c4b5fd;
+    --book-bg: rgba(96, 165, 250, 0.15);
+    --book-ink: #93c5fd;
     --spoiler-bg: rgba(243, 188, 78, 0.09);
     --spoiler-border: rgba(243, 188, 78, 0.28);
     --spoiler-ink: #fcd34d;
@@ -470,6 +474,11 @@ h1 {
 .badge-album {
   background: var(--album-bg);
   color: var(--album-ink);
+}
+
+.badge-book {
+  background: var(--book-bg);
+  color: var(--book-ink);
 }
 
 .source-tag {

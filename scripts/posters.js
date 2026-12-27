@@ -1,5 +1,7 @@
 import { sql } from '../lib/db.js';
 import { findAlbumCover } from '../lib/musicbrainz.js';
+import { coverQuery } from '../lib/goodreads.js';
+import { findBookCover } from '../lib/openlibrary.js';
 
 const { TMDB_TOKEN, IGDB_CLIENT_ID, IGDB_CLIENT_SECRET } = process.env;
 const wait = () => new Promise(r => setTimeout(r, 300));
@@ -96,6 +98,34 @@ if (shouldRun('album')) {
     }
   }
   console.log(`MusicBrainz/CAA: ${ok} de ${albums.length} carátulas guardadas`);
+}
+
+// Libros: Open Library, con el ISBN de la fila original de Goodreads
+if (shouldRun('book')) {
+  const books = await sql`
+    select distinct on (w.id) w.id, w.title, r.payload
+    from work w
+    join entry e on e.work_id = w.id and e.source = 'goodreads'
+    join raw_item r on r.source = 'goodreads' and r.payload->>'Book Id' = e.entry_key
+    where w.type = 'book' and w.poster_url is null
+    order by w.id, r.imported_at desc
+  `;
+  console.log(`Buscando ${books.length} portadas de libros en Open Library...`);
+  let ok = 0;
+  for (const b of books) {
+    try {
+      const cover = await findBookCover(coverQuery(b.payload));
+      if (cover) {
+        await sql`update work set poster_url = ${cover} where id = ${b.id}`;
+        ok++;
+      } else console.log('Sin portada:', b.title);
+    } catch (e) {
+      console.error(`Error en "${b.title}": ${e.message}`);
+    }
+    await wait();
+    await wait();
+  }
+  console.log(`Open Library: ${ok} de ${books.length} portadas guardadas`);
 }
 
 await sql.end();
