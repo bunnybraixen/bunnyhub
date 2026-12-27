@@ -17,6 +17,7 @@
     "sync:reset": "node --env-file=.env scripts/sync-reset.js",
     "backloggd": "node --env-file=.env scripts/backloggd.js",
     "backloggd-rss": "node --env-file=.env scripts/backloggd-rss.js",
+    "aoty": "node --env-file=.env scripts/aoty.js",
     "goodreads": "node --env-file=.env scripts/goodreads.js",
     "goodreads-widget": "node --env-file=.env scripts/goodreads-widget.js",
     "posters": "node --env-file=.env scripts/posters.js"

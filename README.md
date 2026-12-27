@@ -1,6 +1,6 @@
-# BunnyHub
+# 🐇 BunnyHub
 
-Hub personal de entretenimiento: una sola página con lo que has visto, jugado y escuchado, con tu reseña, tu nota y el póster o la carátula.
+Hub personal de entretenimiento: una sola página con lo que has visto, jugado, escuchado y leído, con tu reseña, tu nota y el póster o la carátula.
 
 **[Ver en vivo](https://bunnyhub-ten.vercel.app/)**
 
@@ -10,26 +10,43 @@ Hub personal de entretenimiento: una sola página con lo que has visto, jugado y
 |---|---|
 | ![BunnyHub 1](https://bunnybraixen.github.io/img/b1.png) | ![BunnyHub 2](https://bunnybraixen.github.io/img/b2.png) |
 
-**Tecnologías:** Next.js 16 y React 19 en el frontend, scripts de importación en Node.js (ZIP, CSV, XML/RSS y HTML), PostgreSQL en Supabase y despliegue en Vercel. Usa las APIs de TMDB, IGDB, MusicBrainz y Cover Art Archive.
+## Qué hace
 
-| | Fuente | Qué trae |
-|---|---|---|
-| 🎬 Películas | Letterboxd (ZIP + RSS) | Solo las que tienen reseña |
-| 🎮 Juegos | Backloggd (JSON + RSS) | Solo los que tienen reseña |
-| 🎵 Discos | Album of the Year (HTML guardados) | Reseñas y notas, unidas por disco |
-| 📚 Libros | Goodreads (widget + CSV) | Los leídos, con o sin reseña (los ocultos se eligen en `lib/goodreads.js`) |
+- **Reúne todo en un lugar**, con filtros por tipo, buscador y paginación.
+- **Se actualiza sola** con lo nuevo de Letterboxd, Backloggd y Goodreads.
+- **Comentarios** en cada reseña, con nombre, animal y color, sin crear cuenta.
+- **Spoilers ocultos** hasta que alguien decide verlos.
+- **Panel privado en `/sync`** para subir historial, buscar portadas y borrar obras desde el navegador, sin usar la terminal.
+- **Tema claro y oscuro**, según el dispositivo.
 
-Pósters: TMDB (películas) e IGDB (juegos). Carátulas de discos: MusicBrainz y Cover Art Archive. Portadas de libros: Open Library.
+| | Fuente | Qué trae | Cómo se actualiza |
+|---|---|---|---|
+| 🎬 Películas | Letterboxd (RSS + ZIP) | Solo las que tienen reseña | Automático |
+| 🎮 Juegos | Backloggd (RSS + JSON) | Solo los que tienen reseña | Automático |
+| 📚 Libros | Goodreads (widget + CSV) | Los leídos, con o sin reseña | Automático, o CSV en `/sync` |
+| 🎵 Discos | Album of the Year (HTML guardados) | Notas y reseñas, unidas por disco | HTML en `/sync` |
+
+**Tecnologías:** Next.js 16, React 19, Node.js, PostgreSQL en Supabase y despliegue en Vercel. Imágenes de TMDB (películas), IGDB (juegos), MusicBrainz y Cover Art Archive (discos) y Open Library (libros).
+
+## Contenido
+
+1. [Instalación](#1-instalación)
+2. [Base de datos](#2-base-de-datos)
+3. [Claves (`.env`)](#3-claves-env)
+4. [Tus archivos](#4-tus-archivos)
+5. [Cargar los datos por primera vez](#5-cargar-los-datos-por-primera-vez)
+6. [Publicar en Vercel](#6-publicar-en-vercel)
+7. [Panel privado (`/sync`)](#7-panel-privado-sync)
+8. [Mantenerla al día](#8-mantenerla-al-día)
+9. [Comandos](#9-comandos)
+10. [Problemas comunes](#10-problemas-comunes)
+11. [Cómo está hecho](#11-cómo-está-hecho)
 
 ---
 
-## 1. Requisitos
+## 1. Instalación
 
-- **Git**
-- **Node.js 20.9 o superior** (en Linux sin permisos de administrador, usa [nvm](https://github.com/nvm-sh/nvm))
-- Una base de datos **PostgreSQL**. La forma más simple es un proyecto gratis en [Supabase](https://supabase.com)
-
-## 2. Instalación
+Necesitas **Git**, **Node.js 20.9 o superior** (en Linux sin permisos de administrador, usa [nvm](https://github.com/nvm-sh/nvm)) y una base de datos **PostgreSQL 15 o superior**. Lo más simple es un proyecto gratis en [Supabase](https://supabase.com).
 
 ```bash
 git clone https://github.com/bunnybraixen/bunnyhub.git
@@ -37,183 +54,256 @@ cd bunnyhub
 npm install
 ```
 
-## 3. Base de datos
+## 2. Base de datos
+
+**Base nueva**
 
 1. En Supabase crea un proyecto y guarda la contraseña (mejor solo letras y números).
 2. Abre **SQL Editor** y ejecuta el contenido de `db/schema.sql`. Ya incluye todas las migraciones.
 3. Pulsa **Connect** y copia la URL de **Session pooler**.
 
-¿Tu base ya existía? No repitas `schema.sql`: ejecuta solo las migraciones que falten. Para el panel es `db/migrate_005.sql` (o `npm run migrate:sync`), que no borra nada. **No ejecutes `db/migrate_002.sql` en una base con datos**: está hecha para vaciar las reseñas.
+**Base que ya existía:** no repitas `schema.sql`. Ejecuta solo lo que te falte; estas tres se pueden repetir y no borran datos:
 
-## 4. Claves (`.env`)
+| Archivo | Agrega |
+|---|---|
+| `db/migrate_003.sql` | Comentarios |
+| `db/migrate_004.sql` | Registro de la última sincronización (también se crea sola) |
+| `db/migrate_005.sql` | Panel privado `/sync` |
+
+> ⚠️ **No ejecutes `db/migrate_002.sql` en una base con datos:** está hecha para vaciar las reseñas.
+
+## 3. Claves (`.env`)
 
 ```bash
 cp .env.example .env
-nano .env
 ```
 
-| Variable | De dónde sale |
-|---|---|
-| `DATABASE_URL` | La URL de Session pooler de Supabase, con tu contraseña |
-| `LETTERBOXD_USER` | Tu usuario de Letterboxd |
-| `BACKLOGGD_USER` | Tu usuario de Backloggd |
-| `GOODREADS_USER` | El número que sale en la URL de tu perfil de Goodreads (el perfil debe ser público) |
-| `TMDB_TOKEN` | [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api) → *API Read Access Token* |
-| `IGDB_CLIENT_ID` y `IGDB_CLIENT_SECRET` | Una app en [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps) (requiere verificación en dos pasos) |
-| `SETUP_TOKEN` | Código para crear la contraseña del panel `/sync` (ver sección 9). En producción va en Vercel, no aquí |
+Abre `.env` y completa:
+
+| Variable | De dónde sale | ¿También en Vercel? |
+|---|---|---|
+| `DATABASE_URL` | La URL de Session pooler de Supabase, con tu contraseña | Sí |
+| `LETTERBOXD_USER` | Tu usuario de Letterboxd | Sí |
+| `BACKLOGGD_USER` | Tu usuario de Backloggd | Sí |
+| `GOODREADS_USER` | El número de la URL de tu perfil de Goodreads (debe ser público) | Sí |
+| `SETUP_TOKEN` | Un código que generas tú para crear la contraseña del panel ([sección 7](#7-panel-privado-sync)) | Sí |
+| `TMDB_TOKEN` | [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api) → *API Read Access Token* | Opcional: pósters de películas nuevas |
+| `IGDB_CLIENT_ID` y `IGDB_CLIENT_SECRET` | Una app en [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps) (requiere verificación en dos pasos) | No |
+| `CRON_SECRET` | Otro código aleatorio, solo para Vercel | Opcional: el cron diario sincroniza siempre |
+
+> Si en tu copia faltan los tres usuarios, se usan los de BunnyBraixen y verás sus reseñas.
 
 `.env` y la carpeta `data/` están en `.gitignore`: **nunca se suben a GitHub**.
 
-## 5. Tus archivos (carpeta `data/`)
+## 4. Tus archivos
 
-```
-data/
-├── letterboxd.zip      ← exportación de Letterboxd
-├── backloggd.json      ← exportación de Backloggd
-├── goodreads_library_export.csv  ← exportación de Goodreads
-└── aoty/               ← páginas de Album of the Year guardadas
-    ├── reviews1.html … reviews6.html
-    └── ratings1.html … ratings7.html
-```
+- **Letterboxd (ZIP):** Configuración → *Import & Export* → *Export your data*.
+- **Backloggd (JSON):** tu exportación de Backloggd.
+- **Goodreads (CSV):** en un navegador, no en la app, abre `goodreads.com/review/import` → *Export Library* y espera el enlace con la fecha.
+- **Album of the Year (HTML):** abre cada página y guárdala con **Ctrl+S** como *solo HTML*, con un nombre distinto cada una:
+  - **Notas:** `https://www.albumoftheyear.org/user/TU_USUARIO/ratings/`, y después `/ratings/2/`, `/ratings/3/`, etc.
+  - **Reseñas:** `https://www.albumoftheyear.org/user/TU_USUARIO/reviews/`, y después `/reviews/2/`, `/reviews/3/`, etc.
 
-**Letterboxd:** Configuración → *Import & Export* → *Export your data*. Deja el ZIP como `data/letterboxd.zip`.
-
-**Backloggd:** guarda tu JSON como `data/backloggd.json`.
-
-**Goodreads:** en un navegador (no en la app) abre `goodreads.com/review/import` → *Export Library*, espera el enlace con la fecha y guarda el CSV en `data/`. Goodreads apagó sus RSS en octubre de 2026, así que lo nuevo llega por su widget público (ver sección 8) y el CSV sirve para el historial, las fechas y las reseñas largas.
-
-**Album of the Year:** abre cada página en el navegador y guárdala con **Ctrl+S** (*solo HTML*), con un nombre distinto cada una:
-
-- `https://www.albumoftheyear.org/user/TU_USUARIO/reviews/` y `/reviews/2/`, `/3/`, etc.
-- `https://www.albumoftheyear.org/user/TU_USUARIO/ratings/` y `/ratings/2/`, `/3/`, etc.
-
-Si un disco está en ambas, aparece una sola vez con su reseña. Si solo tiene nota, aparece con la nota.
+Si un disco está en ambas páginas, aparece una sola vez, con su nota y su reseña.
 
 > ⚠️ Los [términos de AOTY](https://www.albumoftheyear.org/terms-of-use/) prohíben el acceso con bots y recopilar reseñas o notas para usarlas fuera del sitio. Por eso las páginas se guardan **a mano**, sin ningún script que entre al sitio. Úsalo bajo tu propio criterio y considera pedirles permiso.
 
-## 6. Cargar los datos
+Goodreads y AOTY se pueden subir desde el [panel](#7-panel-privado-sync). Para cargar todo desde la terminal, deja los archivos así:
 
-Ejecuta una vez, en este orden:
+```
+data/
+├── letterboxd.zip
+├── backloggd.json
+├── goodreads_library_export.csv
+└── aoty/
+    ├── reviews1.html, reviews2.html…
+    └── ratings1.html, ratings2.html…
+```
+
+## 5. Cargar los datos por primera vez
 
 ```bash
-npm run import -- data/letterboxd.zip   # historial completo de Letterboxd
+npm run import -- data/letterboxd.zip   # historial de Letterboxd
 npm run rss                             # lo más reciente de Letterboxd
-npm run backloggd                       # historial de juegos (data/backloggd.json)
+npm run backloggd                       # historial de juegos
 npm run backloggd-rss                   # últimas reseñas de Backloggd
-node --env-file=.env scripts/aoty.js    # discos (lee data/aoty/*.html)
-npm run goodreads                       # libros leídos (data/goodreads_library_export.csv)
+npm run goodreads                       # libros leídos
+npm run aoty                            # discos
 npm run posters                         # todos los pósters, carátulas y portadas
-npm run posters -- album                # carátulas de discos
 ```
 
-Cada paso muestra su avance. Puedes repetirlos sin miedo: **no se duplican datos**. La excepción es `scripts/aoty.js`, que borra todos los discos **y sus comentarios** y los reconstruye desde los HTML; después conviene volver a lanzar las carátulas. Para actualizar sin perder nada, sube los HTML en `/sync` (sección 9).
+Puedes repetir cualquier paso: **no se duplican datos** ni se pierden comentarios. `npm run goodreads -- --dry-run` y `npm run aoty -- --dry-run` muestran el resultado sin guardar nada.
 
-### Todo en un solo comando
-
-```bash
-npm run import -- data/letterboxd.zip && npm run rss && npm run backloggd && npm run backloggd-rss && node --env-file=.env scripts/aoty.js && npm run posters && npm run posters -- album
-```
-
-## 7. Ver la página
+Para ver la página en tu computador:
 
 ```bash
 npm run dev
 ```
 
-Abre http://localhost:3000. Los botones de arriba filtran entre 🎬 películas, 🎮 juegos, 🎵 discos y 📚 libros.
+Abre http://localhost:3000.
 
-## 8. Actualizar más adelante
+## 6. Publicar en Vercel
 
-### Sincronización automática
+La web lee la base de datos en cada visita, así que **no sirve en GitHub Pages**. Con [Vercel](https://vercel.com) (plan Hobby, gratis):
 
-Una vez publicada en Vercel, la página trae sola lo nuevo de los RSS de Letterboxd y Backloggd, y del widget de Goodreads:
+1. Sube tu copia a tu propio repositorio de GitHub.
+2. En [vercel.com/new](https://vercel.com/new), importa ese repositorio.
+3. En *Environment Variables* agrega las variables marcadas en la [sección 3](#3-claves-env).
+4. Pulsa **Deploy**.
 
-- **Con cada visita**: después de mostrar la página revisa los RSS, como mucho una vez cada 15 minutos. Lo nuevo aparece al recargar.
-- **Una vez al día**: el cron de `vercel.json` llama a `/api/sync` a las 11:00 UTC, aunque nadie entre.
+Si después cambias una variable, vuelve a desplegar para que se aplique. Recuerda que lo que publicas es visible para todos.
 
-Usa `LETTERBOXD_USER` y `BACKLOGGD_USER` (si faltan, `bunnybraixen`). Para las películas nuevas toma el póster de TMDB si `TMDB_TOKEN` está en Vercel, y si no, el del propio RSS. Opcional: con `CRON_SECRET` en Vercel, el cron diario sincroniza siempre, sin esperar los 15 minutos. El código está en `lib/sync.js`.
+## 7. Panel privado (`/sync`)
 
-**Goodreads** se lee desde el widget público de la estantería *read* (`GOODREADS_USER`; si falta, el de BunnyBraixen), en `lib/goodreads-widget.js`. Trae los últimos 100 libros con nota, reseña y portada, con estos límites:
+| Subir historial | Borrar obras |
+|---|---|
+| ![Vista previa de una importación](docs/panel-subir.png) | ![Confirmación de borrado](docs/panel-borrar.png) |
 
-- **Fecha:** el widget no la trae, así que un libro nuevo queda con el día en que se detectó.
-- **Reseñas largas:** llegan cortadas (unos 240 caracteres). Si la completa ya vino del CSV, no se pisa.
-- **Spoilers:** el widget no avisa. Si la reseña contiene la palabra "spoiler", se oculta sola.
+### Activarlo
 
-Los discos de AOTY y las exportaciones completas siguen cargándose a mano:
+1. Ejecuta `db/migrate_005.sql` en Supabase (en una base nueva ya viene incluida).
+2. Genera un código y no lo compartas:
 
-**Actualización manual** (lo nuevo de Letterboxd y Backloggd, que tienen RSS):
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+   ```
+
+3. Guárdalo en Vercel como `SETUP_TOKEN` (mínimo 32 caracteres) y vuelve a desplegar.
+4. Abre `/sync` en tu página, escribe el código y crea tu contraseña de al menos 12 caracteres.
+
+Solo puede haber un administrador. Una vez creado, esa pantalla no vuelve a aparecer.
+
+### Subir historial
+
+Elige el CSV de Goodreads o las páginas HTML de AOTY (varias a la vez, hasta 20 archivos y 2 MB en total). El panel reconoce el origen, muestra qué es nuevo, qué cambia, qué se omite y qué tiene errores, y **solo guarda cuando confirmas**. Los archivos no se guardan.
+
+- **Goodreads:** el CSV manda sobre lo guardado. Las notas privadas nunca se importan.
+- **AOTY:** agrega y actualiza por ID de disco. Si subes solo las notas, conserva las reseñas que ya tenías. Para lo nuevo suelen bastar las primeras páginas de cada lista.
+
+### Buscar portadas
+
+Completa discos y libros sin imagen, en tandas pequeñas. MusicBrainz permite una consulta por segundo, así que con muchos discos tarda: deja la página abierta.
+
+### Borrar permanentemente
+
+Borra la obra con sus entradas, comentarios y datos originales, y la **bloquea** para que ninguna sincronización ni importación la vuelva a crear.
+
+- El bloqueo usa el tipo, el título y el año: un remake de otro año no se bloquea.
+- Si no se conoce el año, como en los discos, basta el título.
+- En **Bloqueadas** puedes permitirla de nuevo. Volverá cuando su fuente la traiga otra vez.
+
+### ¿Olvidaste la contraseña?
+
+Desde tu computador, con tu `.env`:
 
 ```bash
-npm run rss && npm run backloggd-rss && npm run posters
+npm run sync:reset
 ```
+
+Borra la contraseña y cierra todas las sesiones, sin tocar las reseñas. Después entra a `/sync` y crea otra con el `SETUP_TOKEN`.
+
+### Seguridad
+
+- Contraseña con scrypt y sal única; nunca se guarda en texto plano.
+- Sesiones de 7 días, guardadas solo como hash, en una cookie `HttpOnly`, `Secure` y `SameSite=Strict`.
+- Tras 5 intentos fallidos hay que esperar, cada vez más, hasta 1 hora. La IP se guarda solo como hash.
+- Cada acción comprueba la sesión y el origen en el servidor.
+- `/sync` no se indexa, no se guarda en caché y no se puede incrustar en otros sitios.
+- Las tablas del panel tienen RLS activado y sin políticas: la API pública de Supabase no puede leerlas.
+
+> Las tablas `work`, `entry`, `raw_item`, `comment` y `sync_state` no activan RLS en este proyecto. Si usas Supabase, revisa en *Advisors* si quedaron expuestas por su API.
+
+## 8. Mantenerla al día
 
 | Quiero agregar… | Hago esto |
 |---|---|
-| Películas nuevas | `npm run rss` (trae las más recientes) |
-| Muchas películas, o cambios antiguos | Descargar un ZIP nuevo e importarlo |
-| Juegos nuevos con reseña | `npm run backloggd-rss` (solo las últimas 20 reseñas) |
-| Todos mis juegos | Exportar un JSON nuevo y `npm run backloggd` |
+| Películas, juegos o libros nuevos | Nada: llegan solos |
 | Discos | Guardar las páginas de AOTY y subirlas en `/sync` |
-| Libros | Nada: llegan solos (o `npm run goodreads-widget`) |
-| Fechas, reseñas largas o spoilers de libros | Exportar un CSV nuevo y subirlo en `/sync` (o `npm run goodreads`) |
+| Fechas, reseñas largas o spoilers de libros | Subir un CSV nuevo de Goodreads en `/sync` |
+| Portadas de discos y libros | `/sync` → *Buscar portadas* |
+| Pósters de películas y juegos | `npm run posters` |
+| Muchas películas, o cambios antiguos | `npm run import` con un ZIP nuevo |
+| Todos mis juegos | `npm run backloggd` con un JSON nuevo |
 | Borrar algo para siempre | `/sync` → *Borrar* |
-| Los pósters que falten | `npm run posters` y `npm run posters -- album` |
 
-### Cómo funciona el RSS de Backloggd
+### Sincronización automática
 
-`npm run backloggd-rss` lee `https://backloggd.com/u/TU_USUARIO/reviews/rss/` (también acepta otro usuario o URL: `npm run backloggd-rss -- usuario`). Trae título, año, nota, fecha, reseña, enlace y carátula de IGDB.
+- **Con cada visita:** después de mostrar la página revisa las fuentes, como mucho una vez cada 15 minutos. Lo nuevo aparece al recargar.
+- **Una vez al día:** el cron de `vercel.json` llama a `/api/sync` a las 11:00 UTC, aunque nadie entre.
 
-No duplica nada: si el juego o la reseña ya venían del JSON, reutiliza el registro, conserva los datos como los spoilers y completa el enlace a Backloggd. El RSS solo incluye las **últimas 20 reseñas**, así que el historial completo sigue viniendo del JSON.
+`/api/sync` es la ruta del cron y `/sync` es el panel: son cosas distintas.
 
-## 9. Panel privado (`/sync`)
+**Letterboxd y Backloggd** se leen de sus RSS, que solo traen lo más reciente (en Backloggd, las últimas 20 reseñas). El historial completo viene del ZIP y del JSON. Si un juego ya venía del JSON, se reutiliza sin duplicarlo.
 
-En `/sync` puedes subir historial, buscar portadas y borrar obras desde el navegador.
+**Goodreads** apagó sus RSS en octubre de 2026, así que se lee el widget público de la estantería *read*, con los últimos 100 libros y estos límites:
 
-**Activarlo**
+- **Fecha:** el widget no la trae; un libro nuevo queda con el día en que se detectó.
+- **Reseñas largas:** llegan cortadas (unos 240 caracteres). Si la completa ya vino del CSV, no se pisa.
+- **Spoilers:** el widget no avisa. Si la reseña contiene la palabra "spoiler", se oculta sola.
 
-1. Ejecuta `db/migrate_005.sql` en el SQL Editor de Supabase.
-2. Genera un código con `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` y guárdalo en Vercel como `SETUP_TOKEN` (32 caracteres o más). Vuelve a desplegar.
-3. Abre `/sync`, escribe el código y crea tu contraseña (mínimo 12 caracteres). Solo puede haber un administrador, y esa pantalla no vuelve a aparecer.
+Para esconder un libro sin reseña, agrega su *Book Id* a `HIDDEN` en `lib/goodreads.js`.
 
-**¿Olvidaste la contraseña?** Desde tu computador, con tu `.env`: `npm run sync:reset`. Borra la contraseña y todas las sesiones, no las reseñas. Después se crea otra en `/sync` con el `SETUP_TOKEN`.
+## 9. Comandos
 
-**Subir historial** (máximo 2 MB en total; los archivos no se guardan)
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | Página en tu computador |
+| `npm run build` y `npm start` | Versión de producción |
+| `npm run import -- archivo.zip` | Historial de Letterboxd |
+| `npm run rss` | Lo más reciente de Letterboxd |
+| `npm run backloggd` | Historial de Backloggd (`data/backloggd.json`) |
+| `npm run backloggd-rss` | Últimas reseñas de Backloggd (acepta otro usuario: `-- usuario`) |
+| `npm run goodreads` | CSV de Goodreads (`-- --dry-run` para probar) |
+| `npm run goodreads-widget` | Últimos libros de Goodreads |
+| `npm run aoty` | Páginas de `data/aoty/` (`-- --dry-run` para probar) |
+| `npm run posters` | Todas las imágenes que falten (`-- film`, `game`, `album` o `book` para un solo tipo) |
+| `npm run migrate:comments` | Migración 003 (comentarios) |
+| `npm run migrate:sync` | Migración 005 (panel) |
+| `npm run sync:reset` | Borra la contraseña y las sesiones del panel |
 
-- **Goodreads:** el CSV de *Export Library*. Sigue las mismas reglas que `npm run goodreads`.
-- **AOTY:** las páginas de *ratings* y *reviews* guardadas como *solo HTML* (sección 5), varias a la vez. Para lo nuevo suelen bastar las primeras de cada lista. A diferencia de `scripts/aoty.js`, **no borra nada**: agrega y actualiza por ID de disco, y conserva comentarios y reseñas.
+Los que leen o cambian datos usan la base de tu `.env`.
 
-Primero muestra una vista previa y solo guarda al confirmar, todo o nada.
+## 10. Problemas comunes
 
-**Borrar permanentemente.** Borra la obra con sus entradas, comentarios y datos originales, y la bloquea para que ninguna sincronización ni importación la vuelva a crear. El bloqueo usa el tipo, el título y el año, así que un remake de otro año no se bloquea; si falta el año, basta el título. En **Bloqueadas** puedes permitirla de nuevo.
+**Panel**
 
-**Seguridad.** Contraseña con scrypt, sesiones de 7 días guardadas solo como hash, espera creciente tras 5 intentos fallidos y tablas con RLS sin políticas. `/api/sync` es otra cosa: la ruta del cron.
+- **"Panel sin activar":** el mensaje dice qué falta. Si es `SETUP_TOKEN`, revisa que tenga 32 caracteres o más y vuelve a desplegar.
+- **"No se pudo entrar" con la contraseña correcta:** tras varios fallos hay una espera de hasta 1 hora. También puedes usar `npm run sync:reset`.
+- **"No lo reconozco" al subir un archivo:** en AOTY guarda la página como *solo HTML*, no como "página completa".
+- **Borré algo y no vuelve a importarse:** está en *Bloqueadas*.
 
-## 10. Publicar tu propia copia
+**Datos**
 
-Esta web lee tu base de datos en cada visita, así que **no sirve en GitHub Pages**. La forma más simple es [Vercel](https://vercel.com) (plan Hobby, gratis):
-
-1. Sube tu copia del proyecto a tu propio repositorio de GitHub.
-2. En [vercel.com/new](https://vercel.com/new), importa ese repositorio.
-3. En *Environment Variables* agrega `DATABASE_URL` y, si quieres el panel privado, `SETUP_TOKEN` (sección 9). Las claves de TMDB e IGDB no hacen falta: se usan únicamente al cargar datos desde tu computador.
-4. Pulsa **Deploy**.
-
-Recuerda que lo que publicas es visible para todos. Las reseñas nuevas de Letterboxd y Backloggd llegan solas (ver sección 8); los discos y las exportaciones completas aparecen cuando los cargas a tu base.
-
-## 11. Problemas comunes
-
-- **`npm run import` parece colgado:** no lo está; hace varias consultas por fila. Mira el contador o revisa la tabla `entry` en Supabase.
+- **`npm run import` parece colgado:** hace varias consultas por fila. Mira el contador o la tabla `entry` en Supabase.
 - **Faltan pósters de películas:** revisa que `TMDB_TOKEN` no esté vacío. `npm run posters` imprime qué títulos no encontró.
-- **Faltan carátulas de algunos discos:** el emparejamiento con MusicBrainz es por texto y puede fallar con nombres raros o símbolos. Esos discos se quedan sin carátula.
-- **Una página de AOTY da 0 resultados:** guárdala de nuevo como *solo HTML*, no como "página completa".
-- **Quiero empezar de cero:** en el SQL Editor de Supabase ejecuta `truncate comment, entry, work restart identity;` (también borra los comentarios) y repite el paso 6.
-- **Error de conexión a la base:** revisa que uses la URL de *Session pooler* y que la contraseña no tenga caracteres especiales.
+- **Faltan carátulas de algunos discos:** se emparejan por texto con MusicBrainz y puede fallar con nombres raros o símbolos.
+- **Las carátulas de discos cargan más lento:** Cover Art Archive redirige a los servidores de Internet Archive, más lentos que las CDN de TMDB e IGDB.
+- **Error de conexión a la base:** usa la URL de *Session pooler* y una contraseña sin caracteres especiales.
+- **Quiero empezar de cero:** en el SQL Editor ejecuta `truncate comment, entry, work restart identity;` y repite la sección 5. Borra **todas** las reseñas y los comentarios.
 
-### ¿Por qué las carátulas de discos cargan más lento?
+## 11. Cómo está hecho
 
-- **Redirecciones:** IGDB y TMDB entregan la imagen directo desde una CDN rápida. Cover Art Archive responde con una redirección a `archive.org`, que redirige otra vez al servidor de archivos, y eso suma varios viajes de red.
-- **Velocidad:** Internet Archive es más lento que las CDN comerciales de TMDB e IGDB.
-- **Tamaño:** una carátula `front-500` pesa unos 72 KB, mientras que `front-250` pesa unos 23 KB y es más del doble de rápida. Para el tamaño de la tarjeta (unos 100 px), `front-250` se sigue viendo nítida.
+```
+app/
+├── page.js             portada: filtros, buscador y lista
+├── resena/[id]/        detalle de una reseña y comentarios
+├── sync/               panel privado
+└── api/sync/           ruta del cron diario
+lib/
+├── sync.js             RSS de Letterboxd y Backloggd, y turnos de sincronización
+├── goodreads-widget.js widget de Goodreads
+├── import.js           vista previa y guardado de Goodreads (CSV) y AOTY (HTML)
+├── save.js             guarda una reseña sin duplicarla
+├── blocked.js          obras borradas que no deben volver
+├── library.js          lista, borrado y bloqueos del panel
+├── auth.js             contraseña, sesiones y límite de intentos
+└── covers.js           portadas en tandas
+db/                     esquema y migraciones
+scripts/                comandos de la terminal
+```
+
+Cada obra es una fila de `work`, y cada reseña o nota, una de `entry`. Los datos originales quedan en `raw_item`. El panel y los scripts comparten el mismo código de `lib/`, así que siguen las mismas reglas.
 
 ## Créditos y atribución
 
-This product uses the TMDB API but is not endorsed or certified by TMDB. Datos de juegos: IGDB. Carátulas de discos: MusicBrainz y Cover Art Archive.
+This product uses the TMDB API but is not endorsed or certified by TMDB. Datos de juegos: IGDB. Carátulas de discos: MusicBrainz y Cover Art Archive. Portadas de libros: Open Library.
