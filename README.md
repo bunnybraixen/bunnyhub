@@ -17,7 +17,7 @@ Hub personal de entretenimiento: una sola página con lo que has visto, jugado y
 | 🎬 Películas | Letterboxd (ZIP + RSS) | Solo las que tienen reseña |
 | 🎮 Juegos | Backloggd (JSON + RSS) | Solo los que tienen reseña |
 | 🎵 Discos | Album of the Year (HTML guardados) | Reseñas y notas, unidas por disco |
-| 📚 Libros | Goodreads (CSV) | Solo los leídos que tienen reseña |
+| 📚 Libros | Goodreads (CSV) | Los leídos, con o sin reseña (los ocultos se eligen en `lib/goodreads.js`) |
 
 Pósters: TMDB (películas) e IGDB (juegos). Carátulas de discos: MusicBrainz y Cover Art Archive. Portadas de libros: Open Library.
 
