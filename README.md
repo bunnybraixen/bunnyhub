@@ -1,5 +1,7 @@
 # 🐇 BunnyHub
 
+[English version](README.en.md)
+
 Hub personal de entretenimiento: una sola página con lo que has visto, jugado, escuchado y leído, con tu reseña, tu nota y el póster o la carátula.
 
 **[Ver en vivo](https://bunnyhub-ten.vercel.app/)**
