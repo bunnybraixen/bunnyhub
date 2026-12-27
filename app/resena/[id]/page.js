@@ -62,7 +62,7 @@ export default async function ReviewDetailPage({ params, searchParams }) {
     from work w
     join entry e on e.work_id = w.id
     where w.id = ${workId}
-      and (e.review is not null or w.type = 'album')
+      and (e.review is not null or w.type in ('album', 'book'))
     order by w.id, e.watched_on desc nulls last
   `;
 

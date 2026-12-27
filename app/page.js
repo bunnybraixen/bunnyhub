@@ -145,7 +145,7 @@ export default async function Home({ searchParams }) {
       count(distinct w.id) filter (where ${query} = '' or w.title ilike ${pattern} escape '!')::int as matched
     from work w
     join entry e on e.work_id = w.id
-    where e.review is not null or w.type = 'album'
+    where e.review is not null or w.type in ('album', 'book')
     group by w.type
   `;
 
@@ -173,7 +173,7 @@ export default async function Home({ searchParams }) {
         to_char(e.watched_on, 'DD-MM-YYYY') as seen, e.watched_on
       from work w
       join entry e on e.work_id = w.id
-      where (e.review is not null or w.type = 'album')
+      where (e.review is not null or w.type in ('album', 'book'))
         and (${tipo} = '' or w.type = ${tipo})
         and (${query} = '' or w.title ilike ${pattern} escape '!')
       order by w.id, e.watched_on desc nulls last
