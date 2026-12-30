@@ -175,6 +175,10 @@ If you change a variable later, deploy again for it to take effect. Keep in mind
 
 There can only be one administrator. Once it's created, that screen doesn't appear again.
 
+### Sync now
+
+Checks Letterboxd, Backloggd and Goodreads right away, without waiting the 15 minutes, and shows what's new or which source failed. It only sees what each site has already published in its RSS or widget.
+
 ### Upload history
 
 Choose the Goodreads CSV or the AOTY HTML pages (several at once, up to 20 files and 2 MB in total). The panel recognizes the source, shows what's new, what changes, what's skipped and what has errors, and **only saves when you confirm**. The files aren't stored.

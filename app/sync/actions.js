@@ -9,6 +9,7 @@ import {
 import { coverBatch } from '../../lib/covers.js';
 import { ImportError, applyPlan, readUpload } from '../../lib/import.js';
 import { allowAgain, deleteWork } from '../../lib/library.js';
+import { syncSource } from '../../lib/sync.js';
 import { clearCookie, clientIpHash, hasSession, readToken, sameOrigin, startSession } from './session.js';
 
 // Cada acción es una puerta pública: todas comprueban el Origin y, salvo entrar
@@ -161,6 +162,22 @@ export async function confirmImport(formData) {
     if (e instanceof ImportError) return { ok: false, error: e.message };
     report('importar', e);
     return { ok: false, error: 'No se guardó nada: hubo un error al importar. Intenta de nuevo.' };
+  }
+}
+
+// Una fuente por llamada: cada una tiene su propio límite de tiempo y su propio error.
+export async function syncNow(name) {
+  if (!(await allowed())) return { ...DENIED, denied: true };
+  if (!['letterboxd', 'backloggd', 'goodreads'].includes(name)) return FAILED;
+  try {
+    const result = await syncSource(name);
+    revalidatePath('/');
+    return { ok: true, ...result };
+  } catch (e) {
+    report(`sincronizar ${name}`, e);
+    // "backloggd.com respondió 403" ayuda a entender qué pasó; otros errores no se muestran
+    const known = / respondió \d{3}$|Goodreads/.test(e?.message ?? '');
+    return { ok: false, error: known ? e.message : 'No se pudo leer. Intenta de nuevo.' };
   }
 }
 

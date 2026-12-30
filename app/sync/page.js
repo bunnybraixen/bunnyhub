@@ -9,6 +9,7 @@ import AccessForm from './AccessForm.js';
 import CoverButton from './CoverButton.js';
 import DeleteButton from './DeleteButton.js';
 import ImportPanel from './ImportPanel.js';
+import SyncButton from './SyncButton.js';
 import UnblockButton from './UnblockButton.js';
 import { hasSession } from './session.js';
 
@@ -179,6 +180,7 @@ export default async function SyncPage({ searchParams }) {
 
       {vista === '' && (
         <>
+          <SyncButton />
           <ImportPanel />
           <CoverButton missing={await countMissingCovers()} />
         </>
