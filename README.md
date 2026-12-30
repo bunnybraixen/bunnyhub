@@ -175,6 +175,10 @@ Si después cambias una variable, vuelve a desplegar para que se aplique. Recuer
 
 Solo puede haber un administrador. Una vez creado, esa pantalla no vuelve a aparecer.
 
+### Sincronizar ahora
+
+Revisa Letterboxd, Backloggd y Goodreads en el momento, sin esperar los 15 minutos, y muestra qué llegó nuevo o qué fuente falló. Solo ve lo que cada sitio ya publicó en su RSS o widget.
+
 ### Subir historial
 
 Elige el CSV de Goodreads o las páginas HTML de AOTY (varias a la vez, hasta 20 archivos y 2 MB en total). El panel reconoce el origen, muestra qué es nuevo, qué cambia, qué se omite y qué tiene errores, y **solo guarda cuando confirmas**. Los archivos no se guardan.
